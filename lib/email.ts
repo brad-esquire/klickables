@@ -36,6 +36,12 @@ export async function sendOrderConfirmation(order: Order & { order_items: OrderI
         <td colspan="2" style="padding-top:4px;">
           <strong style="color:#1B1E4B;">Pickup location</strong><br>
           <span style="color:#555;">${order.pickup_location}</span><br>
+          ${order.shipping_address?.line1 ? `
+          <strong style="color:#1B1E4B;display:block;margin-top:10px;">Drop-off address</strong>
+          <span style="color:#555;line-height:1.7;">
+            ${order.shipping_address.line1}${order.shipping_address.line2 ? '<br>' + order.shipping_address.line2 : ''}<br>
+            ${order.shipping_address.city}, ${order.shipping_address.state} ${order.shipping_address.postal_code}
+          </span><br>` : ''}
           <span style="font-size:13px;color:#9655C8;margin-top:4px;display:block;">We'll contact you when your order is ready!</span>
         </td>
        </tr>`
@@ -186,7 +192,7 @@ export async function sendOrderConfirmation(order: Order & { order_items: OrderI
     order.order_items.map((i) => `${i.product_name}${i.variant_label ? ` (${i.variant_label})` : ''}${i.personalization_text ? ` [${i.personalization_text}]` : ''} × ${i.quantity} — $${(i.unit_price * i.quantity).toFixed(2)}`).join('\n')
   }\n\n${order.discount_amount ? `Subtotal: $${order.subtotal?.toFixed(2)}\nDiscount: -$${order.discount_amount.toFixed(2)}\n` : ''}${!isPickup ? `Shipping: ${order.shipping_cost === 0 ? 'FREE' : `$${order.shipping_cost?.toFixed(2)}`}\n` : ''}Total: $${order.total?.toFixed(2)}\n\n${
     isPickup
-      ? `Pickup at: ${order.pickup_location}\nWe'll contact you when your order is ready!`
+      ? `Pickup at: ${order.pickup_location}\n${order.shipping_address?.line1 ? `Drop-off address:\n${order.shipping_address.line1}${order.shipping_address.line2 ? '\n' + order.shipping_address.line2 : ''}\n${order.shipping_address.city}, ${order.shipping_address.state} ${order.shipping_address.postal_code}\n` : ''}We'll contact you when your order is ready!`
       : `Ship to:\n${order.customer_name}\n${order.shipping_address.line1}${order.shipping_address.line2 ? '\n' + order.shipping_address.line2 : ''}\n${order.shipping_address.city}, ${order.shipping_address.state} ${order.shipping_address.postal_code}`
   }\n\nQuestions? Email ${FROM}\n\n— Kirra, Lorelei, Isla & Ashley\nklickables.net`
 

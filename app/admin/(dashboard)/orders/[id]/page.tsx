@@ -89,6 +89,16 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             <>
               <h2 className="font-black text-navy mb-3">Pickup</h2>
               <p className="text-navy/80 text-sm">{order.pickup_location}</p>
+              {order.shipping_address?.line1 && (
+                <>
+                  <h3 className="font-bold text-navy text-sm mt-4 mb-1">Drop-off Address</h3>
+                  <p className="text-navy/80 text-sm leading-relaxed">
+                    {order.shipping_address.line1}<br />
+                    {order.shipping_address.line2 && <>{order.shipping_address.line2}<br /></>}
+                    {order.shipping_address.city}, {order.shipping_address.state} {order.shipping_address.postal_code}
+                  </p>
+                </>
+              )}
             </>
           ) : (
             <>

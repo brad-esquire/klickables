@@ -153,9 +153,8 @@ export default function EditOrderForm({ order }: Props) {
 
     setSubmitting(true)
 
-    const shipping_address = fulfillmentType === 'shipping'
-      ? { line1: line1.trim(), line2: line2.trim() || undefined, city: city.trim(), state: state.trim(), postal_code: postalCode.trim(), country: country.trim() }
-      : { line1: '', city: '', state: '', postal_code: '', country: '' }
+    // Pickup orders keep their (optional) drop-off address too.
+    const shipping_address = { line1: line1.trim(), line2: line2.trim() || undefined, city: city.trim(), state: state.trim(), postal_code: postalCode.trim(), country: country.trim() }
 
     const line_items = validItems.map((row) => {
       if (row.isCustom) {
@@ -240,7 +239,15 @@ export default function EditOrderForm({ order }: Props) {
           <button type="button" className={`${pillBase} ${fulfillmentType === 'pickup' ? pillActive : pillInactive}`} onClick={() => setFulfillmentType('pickup')}>Pickup</button>
         </div>
 
-        {fulfillmentType === 'shipping' ? (
+        {fulfillmentType === 'pickup' && (
+          <div>
+            <label className={labelCls}>Pickup Location</label>
+            <input value={pickupLocation} onChange={(e) => setPickupLocation(e.target.value)} className={inputCls} placeholder="e.g. School front office" />
+          </div>
+        )}
+        {fulfillmentType === 'pickup' && (
+          <p className="text-sm font-bold text-navy">Drop-off Address <span className="font-normal text-navy/40">(optional)</span></p>
+        )}
           <div className="space-y-3">
             <div>
               <label className={labelCls}>Address Line 1</label>
@@ -271,12 +278,6 @@ export default function EditOrderForm({ order }: Props) {
               </div>
             </div>
           </div>
-        ) : (
-          <div>
-            <label className={labelCls}>Pickup Location</label>
-            <input value={pickupLocation} onChange={(e) => setPickupLocation(e.target.value)} className={inputCls} placeholder="e.g. School front office" />
-          </div>
-        )}
       </div>
 
       {/* Line items */}

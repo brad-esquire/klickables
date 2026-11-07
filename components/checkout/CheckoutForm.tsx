@@ -73,6 +73,9 @@ export default function CheckoutForm() {
   )
   const [pickupLocations, setPickupLocations] = useState<string[]>([])
   const [pickupLocation, setPickupLocation] = useState('')
+  // Local pickup can still be a home drop-off; only then do we collect an address.
+  const [homeDropoff, setHomeDropoff] = useState(false)
+  const needsAddress = fulfillmentType === 'shipping' || homeDropoff
 
   useEffect(() => {
     fetch('/api/pickup-locations')
@@ -139,7 +142,8 @@ export default function CheckoutForm() {
           email: form.email,
           fulfillmentType,
           pickupLocation: fulfillmentType === 'pickup' ? pickupLocation : undefined,
-          shippingAddress: fulfillmentType === 'shipping' ? form : undefined,
+          // Pickup orders only carry an address when the customer asked for a home drop-off.
+          shippingAddress: needsAddress ? form : undefined,
         }),
       })
       const data = await res.json()
@@ -224,21 +228,7 @@ export default function CheckoutForm() {
               </div>
             </div>
 
-            {fulfillmentType === 'shipping' ? (
-              <>
-                <h2 className="font-black text-navy text-lg mt-4 mb-2">Shipping Address</h2>
-                <Input label="Address line 1" value={form.line1} onChange={(v) => setForm((f) => ({ ...f, line1: v }))} required />
-                <Input label="Address line 2 (optional)" value={form.line2} onChange={(v) => setForm((f) => ({ ...f, line2: v }))} />
-                <div className="grid grid-cols-2 gap-3">
-                  <Input label="City" value={form.city} onChange={(v) => setForm((f) => ({ ...f, city: v }))} required />
-                  <Input label="State" value={form.state} onChange={(v) => setForm((f) => ({ ...f, state: v }))} required />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <Input label="Zip code" value={form.postal_code} onChange={(v) => setForm((f) => ({ ...f, postal_code: v }))} required />
-                  <Input label="Country" value={form.country} onChange={(v) => setForm((f) => ({ ...f, country: v }))} required />
-                </div>
-              </>
-            ) : (
+            {fulfillmentType === 'pickup' && (
               <div>
                 <label className="block text-sm font-bold text-navy mb-2">Pickup location</label>
                 <div className="space-y-2">
@@ -259,7 +249,42 @@ export default function CheckoutForm() {
                   ))}
                 </div>
                 <p className="text-xs text-navy/50 mt-2">We'll contact you when your order is ready for pickup.</p>
+
+                <label className={`mt-3 flex items-start gap-3 border-2 rounded-xl px-4 py-3 cursor-pointer transition-colors ${
+                  homeDropoff ? 'border-purple bg-purple/5' : 'border-gray-200 hover:border-gray-300'
+                }`}>
+                  <input
+                    type="checkbox"
+                    checked={homeDropoff}
+                    onChange={(e) => setHomeDropoff(e.target.checked)}
+                    className="accent-purple mt-1"
+                  />
+                  <span className="text-sm">
+                    <span className="block font-semibold text-navy">Please drop it off at my home</span>
+                    <span className="block text-xs text-navy/60">
+                      Leave unticked if you&apos;ll collect it in person — at school, practice, or from one of us.
+                    </span>
+                  </span>
+                </label>
               </div>
+            )}
+
+            {needsAddress && (
+              <>
+                <h2 className="font-black text-navy text-lg mt-4 mb-2">
+                  {fulfillmentType === 'pickup' ? 'Drop-off Address' : 'Shipping Address'}
+                </h2>
+                <Input label="Address line 1" value={form.line1} onChange={(v) => setForm((f) => ({ ...f, line1: v }))} required />
+                <Input label="Address line 2 (optional)" value={form.line2} onChange={(v) => setForm((f) => ({ ...f, line2: v }))} />
+                <div className="grid grid-cols-2 gap-3">
+                  <Input label="City" value={form.city} onChange={(v) => setForm((f) => ({ ...f, city: v }))} required />
+                  <Input label="State" value={form.state} onChange={(v) => setForm((f) => ({ ...f, state: v }))} required />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <Input label="Zip code" value={form.postal_code} onChange={(v) => setForm((f) => ({ ...f, postal_code: v }))} required />
+                  <Input label="Country" value={form.country} onChange={(v) => setForm((f) => ({ ...f, country: v }))} required />
+                </div>
+              </>
             )}
 
             {error && <p className="text-red-500 text-sm">{error}</p>}
