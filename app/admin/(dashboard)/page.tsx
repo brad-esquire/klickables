@@ -60,11 +60,16 @@ async function getDashboardStats() {
     return { label: PAYMENT_METHODS.find((m) => m.value === key)?.label ?? key, amount }
   }).sort((a, b) => b.amount - a.amount)
 
-  // Aggregate by sales rep with even split
+  // Aggregate by sales rep with an even split. 'website' only means the customer
+  // paid online, so when people are credited too they get the whole order between
+  // them; Website counts as the source only when it's the only one listed. Each
+  // order's total is counted exactly once.
   const repTotals = new Map<string, number>()
   let unattributedRep = 0
   for (const o of revenueOrders) {
-    const reps = (o.sales_reps ?? []).filter(Boolean)
+    const listed = (o.sales_reps ?? []).filter(Boolean)
+    const people = listed.filter((r) => r !== 'website')
+    const reps = people.length > 0 ? people : listed
     if (reps.length === 0) {
       unattributedRep += o.total ?? 0
       continue
@@ -248,7 +253,7 @@ export default async function AdminDashboard() {
               ))}
             </div>
           )}
-          <p className="text-xs text-navy/40 mt-3">Joint sales are split evenly between assigned reps.</p>
+          <p className="text-xs text-navy/40 mt-3">Joint sales are split evenly between assigned reps. Website counts only when no one else is credited.</p>
         </div>
       </div>
 

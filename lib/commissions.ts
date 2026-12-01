@@ -2,9 +2,9 @@
 //
 // Earned: each paid order (not pending/cancelled) has a commissionable base of
 // product subtotal − discount − refunds (never below zero; shipping is excluded).
-// The base is split evenly across every rep listed on the order — the same split
-// the order page and dashboard show — and each commissionable rep earns the
-// configured rate on their share. A 'website' share earns nothing. Each rep's
+// The base is split evenly across the people credited on the order — 'website'
+// (paid online) is ignored for the split — and each earns the configured rate on
+// their share. An order credited only to 'website' earns no commission. Each rep's
 // total earned is rounded to the nearest dollar.
 //
 // Reps are admin users (lib/people.ts): `sales_reps` and `payee` hold their handle.
@@ -155,9 +155,9 @@ export async function getCommissionData(onlyRep?: string): Promise<CommissionDat
       uncommissioned.sales += base
       continue
     }
-    // A non-commissionable rep on a shared order (i.e. 'website') takes its share uncommissioned.
-    const share = 1 / reps.length
-    if (commissionable.length < reps.length) uncommissioned.sales += base * share * (reps.length - commissionable.length)
+    // 'Website' on an order only records that the customer paid online; it never
+    // takes a share. The commission is split evenly across the people credited.
+    const share = 1 / commissionable.length
     for (const rep of commissionable) {
       const r = repFor(rep)
       const credited = base * share
@@ -206,9 +206,10 @@ export async function getCommissionData(onlyRep?: string): Promise<CommissionDat
     const paid = round2(r.paid)
     return { ...r, sales, earned, paid, owed: round2(earned - paid) }
   })
-  // Inactive people with no history are left off; everyone else is listed by name.
+  // Only people with commission earned or paid are listed, so accounts that never
+  // sell (e.g. an owner's Admin login) stay off the report.
   const listed = allReps
-    .filter((r) => r.orderCount > 0 || r.paid > 0 || pickablePeople(people).some((p) => p.value === r.rep))
+    .filter((r) => r.earned !== 0 || r.paid !== 0)
     .sort((a, b) => a.name.localeCompare(b.name))
 
   return {

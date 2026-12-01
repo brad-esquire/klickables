@@ -130,8 +130,8 @@ export default function CommissionsView({ data, ownOnly, canCreate, canEdit, can
             {!ownOnly && <Link href="/admin/settings" className="text-purple hover:underline">Change rate</Link>}
           </p>
         </div>
-        {canCreate && (
-          <Button onClick={() => openNew(reps[0]?.rep ?? '')}>
+        {canCreate && reps.length > 0 && (
+          <Button onClick={() => openNew(reps[0].rep)}>
             <Plus size={16} className="mr-1.5" />Record payment
           </Button>
         )}
@@ -213,7 +213,7 @@ export default function CommissionsView({ data, ownOnly, canCreate, canEdit, can
           </div>
           <p className="px-5 py-3 text-xs text-navy/50 border-t border-gray-100">
             {!ownOnly && <>Not commissioned: <span className="font-bold text-navy/70">Website / no rep</span>, {uncommissioned.orderCount} orders, {money(uncommissioned.sales)} in product sales. </>}
-            Orders with more than one rep are split evenly. Commission is on product sales after discounts and refunds; shipping isn&apos;t included. Each person&apos;s earned total is rounded to the nearest dollar.
+            Orders with more than one rep are split evenly; &ldquo;Website&rdquo; on an order means it was paid online and doesn&apos;t take a share. Commission is on product sales after discounts and refunds; shipping isn&apos;t included. Each person&apos;s earned total is rounded to the nearest dollar.
           </p>
         </div>
 
@@ -327,7 +327,7 @@ export default function CommissionsView({ data, ownOnly, canCreate, canEdit, can
               )}
             </div>
             <div className="flex items-center justify-between gap-3 px-6 py-4 border-t border-gray-100">
-              <p className="text-xs text-navy/50">Order numbers open the order. Shared orders are split evenly between reps. The commission total is rounded to the nearest dollar.</p>
+              <p className="text-xs text-navy/50">Order numbers open the order. Shared orders are split evenly between reps (&ldquo;Website&rdquo; doesn&apos;t take a share). The commission total is rounded to the nearest dollar.</p>
               <Button variant="outline" size="sm" onClick={() => setOrdersFor(null)}>Close</Button>
             </div>
           </div>
