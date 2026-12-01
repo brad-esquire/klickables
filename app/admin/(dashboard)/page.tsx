@@ -12,6 +12,7 @@ const SALE_STATUSES = ['paid', 'fulfilled', 'shipped', 'out_for_delivery']
 
 type RevenueOrder = {
   total: number | null
+  shipping_cost: number | null
   payment_method: string | null
   payment_method_other: string | null
   sales_reps: string[] | null
@@ -31,7 +32,7 @@ async function getDashboardStats() {
   ] = await Promise.all([
     db.from('orders').select('*', { count: 'exact', head: true }).in('status', ['paid', 'fulfilled', 'shipped', 'out_for_delivery']),
     db.from('orders').select('*', { count: 'exact', head: true }).in('status', ['paid', 'shipped', 'out_for_delivery']),
-    db.from('orders').select('total, payment_method, payment_method_other, sales_reps').in('status', ['paid', 'fulfilled', 'shipped', 'out_for_delivery']),
+    db.from('orders').select('total, shipping_cost, payment_method, payment_method_other, sales_reps').in('status', ['paid', 'fulfilled', 'shipped', 'out_for_delivery']),
     db.from('product_variants').select('id, sku, color, size, variant_name, stock, products(name)').lte('stock', 3).gt('stock', 0),
     db.from('payment_events').select('amount, type').in('type', ['stripe_fee', 'postage_cost']),
     db.from('expenses').select('amount'),
@@ -67,14 +68,16 @@ async function getDashboardStats() {
   const repTotals = new Map<string, number>()
   let unattributedRep = 0
   for (const o of revenueOrders) {
+    // Shipping is passed through to cover postage (an expense), so it isn't a sale.
+    const sale = (o.total ?? 0) - (o.shipping_cost ?? 0)
     const listed = (o.sales_reps ?? []).filter(Boolean)
     const people = listed.filter((r) => r !== 'website')
     const reps = people.length > 0 ? people : listed
     if (reps.length === 0) {
-      unattributedRep += o.total ?? 0
+      unattributedRep += sale
       continue
     }
-    const share = (o.total ?? 0) / reps.length
+    const share = sale / reps.length
     for (const rep of reps) {
       repTotals.set(rep, (repTotals.get(rep) ?? 0) + share)
     }
@@ -253,7 +256,7 @@ export default async function AdminDashboard() {
               ))}
             </div>
           )}
-          <p className="text-xs text-navy/40 mt-3">Joint sales are split evenly between assigned reps. Website counts only when no one else is credited.</p>
+          <p className="text-xs text-navy/40 mt-3">Excludes shipping. Joint sales are split evenly between assigned reps. Website counts only when no one else is credited.</p>
         </div>
       </div>
 
