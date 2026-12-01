@@ -114,6 +114,7 @@ CREATE TABLE IF NOT EXISTS expenses (
   category TEXT NOT NULL DEFAULT 'Other',
   date TEXT NOT NULL DEFAULT (date('now')),
   paid_from_account_id TEXT REFERENCES money_accounts(id),
+  payee TEXT,
   created_at TEXT DEFAULT (datetime('now'))
 );
 

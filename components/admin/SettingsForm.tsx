@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Plus, Trash2, GripVertical } from 'lucide-react'
 import Button from '@/components/ui/Button'
+import { DEFAULT_COMMISSION_RATE } from '@/types'
 
 export default function SettingsForm({ settings }: { settings: Record<string, string> }) {
   const router = useRouter()
@@ -25,6 +26,32 @@ export default function SettingsForm({ settings }: { settings: Record<string, st
     setSavingShipping(false)
     setSavedShipping(true)
     setTimeout(() => setSavedShipping(false), 2000)
+    router.refresh()
+  }
+
+  // ── Commission ────────────────────────────────────────────────────────────
+  const [commissionRate, setCommissionRate] = useState(settings.commission_rate ?? String(DEFAULT_COMMISSION_RATE))
+  const [savingCommission, setSavingCommission] = useState(false)
+  const [savedCommission, setSavedCommission] = useState(false)
+  const [commissionError, setCommissionError] = useState('')
+
+  async function handleSaveCommission(e: React.FormEvent) {
+    e.preventDefault()
+    const n = Number(commissionRate)
+    if (commissionRate.trim() === '' || !Number.isFinite(n) || n < 0 || n > 100) {
+      setCommissionError('Enter a percentage between 0 and 100.')
+      return
+    }
+    setCommissionError('')
+    setSavingCommission(true)
+    await fetch('/api/admin/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ commission_rate: String(n) }),
+    })
+    setSavingCommission(false)
+    setSavedCommission(true)
+    setTimeout(() => setSavedCommission(false), 2000)
     router.refresh()
   }
 
@@ -106,6 +133,24 @@ export default function SettingsForm({ settings }: { settings: Record<string, st
 
         <Button type="submit" disabled={savingShipping} className="w-full">
           {savedShipping ? '✓ Saved!' : savingShipping ? 'Saving...' : 'Save Shipping Settings'}
+        </Button>
+      </form>
+
+      {/* Commission */}
+      <form onSubmit={handleSaveCommission} className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 space-y-5">
+        <h2 className="font-black text-navy">Commission</h2>
+        <div>
+          <label htmlFor="commission-rate" className="block text-sm font-bold text-navy mb-1">Commission Rate (%)</label>
+          <input
+            id="commission-rate" type="number" step="0.1" min="0" max="100" value={commissionRate}
+            onChange={(e) => { setCommissionRate(e.target.value); setCommissionError('') }}
+            className="w-full border-2 border-gray-200 rounded-xl px-4 py-2.5 focus:outline-none focus:border-purple"
+          />
+          <p className="text-xs text-navy/50 mt-1">Share of product sales (after discounts and refunds) each sales rep earns. Changing it recalculates all earned commission, past orders included.</p>
+          {commissionError && <p className="text-red-500 text-sm mt-1">{commissionError}</p>}
+        </div>
+        <Button type="submit" disabled={savingCommission} className="w-full">
+          {savedCommission ? '✓ Saved!' : savingCommission ? 'Saving...' : 'Save Commission Rate'}
         </Button>
       </form>
 

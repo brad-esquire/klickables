@@ -8,7 +8,7 @@
 
 import 'server-only'
 import { createAdminClient } from './supabase'
-import { PAYMENT_METHODS, type MoneyAccount, type PaymentMethod } from '@/types'
+import { PAYMENT_METHODS, SALES_REPS, type MoneyAccount, type PaymentMethod } from '@/types'
 
 export interface DateRange {
   from: string | null // YYYY-MM-DD inclusive
@@ -41,6 +41,7 @@ export interface ExpenseLine {
   date: string
   description: string
   category: string
+  paidTo: string
   paidFrom: string
   amount: number
   source: 'Manual entry' | 'Order (automatic)'
@@ -106,7 +107,7 @@ interface OrderRow {
 
 interface ItemRow { order_id: string; product_name: string; variant_label: string | null; quantity: number }
 interface EventRow { id: string; order_id: string; type: string; amount: number; note: string | null; paid_from_account_id: string | null; created_at: string }
-interface ExpenseRow { id: string; description: string; amount: number; category: string; date: string; paid_from_account_id: string | null }
+interface ExpenseRow { id: string; description: string; amount: number; category: string; date: string; paid_from_account_id: string | null; payee: string | null }
 interface AutoFeeRow { order_id: string; amount: number; description: string | null; occurred_at: string; from_account_id: string | null }
 
 export async function getAccountingData(range: DateRange): Promise<AccountingData> {
@@ -117,7 +118,7 @@ export async function getAccountingData(range: DateRange): Promise<AccountingDat
     db.from('orders').select('*'),
     db.from('order_items').select('order_id, product_name, variant_label, quantity'),
     db.from('payment_events').select('id, order_id, type, amount, note, paid_from_account_id, created_at').in('type', ['stripe_fee', 'postage_cost', 'refund_issued']),
-    db.from('expenses').select('id, description, amount, category, date, paid_from_account_id'),
+    db.from('expenses').select('id, description, amount, category, date, paid_from_account_id, payee'),
     // Auto processor fees (Venmo, PayPal…) are ledger-only: tied to an order but not to a payment event.
     db.from('money_transactions').select('order_id, amount, description, occurred_at, from_account_id, payment_event_id').eq('kind', 'expense').not('order_id', 'is', null),
     db.from('money_accounts').select('*'),
@@ -187,6 +188,7 @@ export async function getAccountingData(range: DateRange): Promise<AccountingDat
       date: e.date.slice(0, 10),
       description: e.description,
       category: e.category,
+      paidTo: e.payee ? SALES_REPS.find((r) => r.value === e.payee)?.label ?? e.payee : '',
       paidFrom: accountName(e.paid_from_account_id),
       amount: round2(Number(e.amount)),
       source: 'Manual entry',
@@ -203,6 +205,7 @@ export async function getAccountingData(range: DateRange): Promise<AccountingDat
       date: date.slice(0, 10),
       description: isPostage ? `${ev.note ?? 'Postage'} postage — Order #${shortId(ev.order_id)}` : `Stripe fee — Order #${shortId(ev.order_id)}`,
       category: isPostage ? 'Postage' : 'Stripe Fee',
+      paidTo: '',
       paidFrom: accountName(ev.paid_from_account_id) || (isPostage ? '' : 'Stripe'),
       amount: round2(Number(ev.amount)),
       source: 'Order (automatic)',
@@ -214,6 +217,7 @@ export async function getAccountingData(range: DateRange): Promise<AccountingDat
       date: f.occurred_at.slice(0, 10),
       description: `${f.description ?? 'Payment processor fee'} — Order #${shortId(f.order_id)}`,
       category: 'Payment Processor Fee',
+      paidTo: '',
       paidFrom: accountName(f.from_account_id),
       amount: round2(Number(f.amount)),
       source: 'Order (automatic)',
@@ -289,8 +293,8 @@ export function ordersCsv(data: AccountingData): string {
 
 export function expensesCsv(data: AccountingData): string {
   return toCsv(
-    ['Date', 'Description', 'Category', 'Paid From', 'Amount', 'Source', 'Order #'],
-    data.expenses.map((e) => [e.date, e.description, e.category, e.paidFrom, e.amount, e.source, e.orderNumber]),
+    ['Date', 'Description', 'Category', 'Paid To', 'Paid From', 'Amount', 'Source', 'Order #'],
+    data.expenses.map((e) => [e.date, e.description, e.category, e.paidTo, e.paidFrom, e.amount, e.source, e.orderNumber]),
   )
 }
 

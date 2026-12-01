@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase'
 import ExpenseModal from '@/components/admin/ExpenseModal'
 import DeleteExpenseButton from '@/components/admin/DeleteExpenseButton'
 import PostageEntryButton from '@/components/admin/PostageEntryButton'
+import { COMMISSION_CATEGORY, SALES_REPS } from '@/types'
 import type { Expense, MoneyAccount, PaymentEvent } from '@/types'
 
 interface ExpenseRow {
@@ -18,6 +19,8 @@ interface ExpenseRow {
   expense?: Expense
   paymentEvent?: PaymentEvent
   paidFromAccountId: string | null
+  // The sales rep paid, for commission payments.
+  payee: string | null
   // Order-derived rows fall back to Stripe if no account is set; manual rows do not.
   paidFromFallback: 'stripe' | null
 }
@@ -49,6 +52,7 @@ async function getAllExpenses(): Promise<LoadedData> {
     source: 'manual',
     expense: e,
     paidFromAccountId: e.paid_from_account_id ?? null,
+    payee: e.payee ?? null,
     paidFromFallback: null,
   }))
 
@@ -82,6 +86,7 @@ async function getAllExpenses(): Promise<LoadedData> {
         created_at: e.created_at,
       } : undefined,
       paidFromAccountId: e.paid_from_account_id ?? null,
+      payee: null,
       // Stripe fees ARE auto-deducted from the Stripe balance, so it's the implicit
       // default. Postage usually isn't — leave unassigned rows blank instead.
       paidFromFallback: isPostage ? null : 'stripe',
@@ -109,6 +114,7 @@ const categoryColors: Record<string, string> = {
   Other:               'bg-gray-100 text-gray-500',
   Postage:             'bg-sky-50 text-sky-600',
   'Stripe Fee':        'bg-red-50 text-red-500',
+  [COMMISSION_CATEGORY]: 'bg-pink/10 text-pink',
 }
 
 export default async function ExpensesPage() {
@@ -169,12 +175,13 @@ export default async function ExpensesPage() {
 
           {/* Expense list */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-            <div className="overflow-x-auto"><table className="w-full min-w-[640px]">
+            <div className="overflow-x-auto"><table className="w-full min-w-[760px]">
               <thead>
                 <tr className="border-b border-gray-100">
                   <th className="text-left px-5 py-3 text-xs font-bold text-navy/50 uppercase tracking-wide">Date</th>
                   <th className="text-left px-5 py-3 text-xs font-bold text-navy/50 uppercase tracking-wide">Description</th>
                   <th className="text-left px-5 py-3 text-xs font-bold text-navy/50 uppercase tracking-wide">Category</th>
+                  <th className="text-left px-5 py-3 text-xs font-bold text-navy/50 uppercase tracking-wide">Paid To</th>
                   <th className="text-left px-5 py-3 text-xs font-bold text-navy/50 uppercase tracking-wide">Paid From</th>
                   <th className="text-right px-5 py-3 text-xs font-bold text-navy/50 uppercase tracking-wide">Amount</th>
                   <th className="px-3 py-3" />
@@ -193,6 +200,10 @@ export default async function ExpensesPage() {
                           <Link href={`/admin/orders/${e.orderId}`} className="hover:text-purple transition-colors">
                             {e.description}
                           </Link>
+                        ) : e.category === COMMISSION_CATEGORY ? (
+                          <Link href="/admin/commissions" className="hover:text-purple transition-colors">
+                            {e.description}
+                          </Link>
                         ) : (
                           e.description
                         )}
@@ -201,6 +212,9 @@ export default async function ExpensesPage() {
                         <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${categoryColors[e.category] ?? 'bg-gray-100 text-gray-500'}`}>
                           {e.category}
                         </span>
+                      </td>
+                      <td className={`px-5 py-3.5 text-sm whitespace-nowrap ${e.payee ? 'font-semibold text-navy/70' : 'text-navy/40'}`}>
+                        {e.payee ? SALES_REPS.find((r) => r.value === e.payee)?.label ?? e.payee : '—'}
                       </td>
                       <td className={`px-5 py-3.5 text-sm whitespace-nowrap ${paidFrom.muted ? 'text-navy/40 italic' : 'text-navy/70'}`}>
                         {e.source === 'order' && e.orderId ? (
@@ -215,7 +229,10 @@ export default async function ExpensesPage() {
                         {money(e.amount)}
                       </td>
                       <td className="px-3 py-3.5">
-                        {e.source === 'manual' && e.expense && (
+                        {e.source === 'manual' && e.expense && e.category === COMMISSION_CATEGORY && (
+                          <Link href="/admin/commissions" className="text-xs font-bold text-purple hover:underline whitespace-nowrap">Edit on Commissions</Link>
+                        )}
+                        {e.source === 'manual' && e.expense && e.category !== COMMISSION_CATEGORY && (
                           <div className="flex items-center gap-1">
                             <ExpenseModal expense={e.expense} />
                             <DeleteExpenseButton id={e.id} />
@@ -233,7 +250,7 @@ export default async function ExpensesPage() {
               </tbody>
               <tfoot>
                 <tr className="border-t-2 border-gray-100 bg-gray-50/50">
-                  <td colSpan={4} className="px-5 py-3 text-sm font-black text-navy">Total</td>
+                  <td colSpan={5} className="px-5 py-3 text-sm font-black text-navy">Total</td>
                   <td className="px-5 py-3 text-sm font-black text-navy text-right">{money(total)}</td>
                   <td />
                 </tr>

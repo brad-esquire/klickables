@@ -145,8 +145,19 @@ export interface Expense {
   category: string
   date: string
   paid_from_account_id: string | null
+  // Set only on commission payments: the sales rep who was paid.
+  payee: string | null
   created_at: string
 }
+
+// Commission payments are expenses in this category, created and edited only from
+// the Commissions page — which is why it isn't offered in EXPENSE_CATEGORIES.
+export const COMMISSION_CATEGORY = 'Commission Payment'
+
+// Sales reps who earn commission ('website' sales don't).
+export const COMMISSION_REPS = SALES_REPS.filter((r) => r.value !== 'website')
+
+export const DEFAULT_COMMISSION_RATE = 30 // percent
 
 export const EXPENSE_CATEGORIES = [
   'Materials',
