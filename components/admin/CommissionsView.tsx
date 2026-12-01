@@ -126,7 +126,7 @@ export default function CommissionsView({ data, ownOnly, canCreate, canEdit, can
         <div>
           <h1 className="text-3xl font-black text-navy">{ownOnly ? 'My Commission' : 'Commissions'}</h1>
           <p className="text-navy/50 text-sm mt-1">
-            {ownOnly ? 'You earn' : 'Each rep earns'} {ratePercent}% of the product sales {ownOnly ? 'you’re' : 'they’re'} credited with, rounded to the nearest dollar. Figures are all-time.{' '}
+            {ownOnly ? 'You earn' : 'Each rep earns'} {ratePercent}% of the sales {ownOnly ? 'you’re' : 'they’re'} credited with, rounded to the nearest dollar. Figures are all-time.{' '}
             {!ownOnly && <Link href="/admin/settings" className="text-purple hover:underline">Change rate</Link>}
           </p>
         </div>
@@ -212,8 +212,8 @@ export default function CommissionsView({ data, ownOnly, canCreate, canEdit, can
             </table>
           </div>
           <p className="px-5 py-3 text-xs text-navy/50 border-t border-gray-100">
-            {!ownOnly && <>Not commissioned: <span className="font-bold text-navy/70">Website / no rep</span>, {uncommissioned.orderCount} orders, {money(uncommissioned.sales)} in product sales. </>}
-            Orders with more than one rep are split evenly; &ldquo;Website&rdquo; on an order means it was paid online and doesn&apos;t take a share. Commission is on product sales after discounts and refunds; shipping isn&apos;t included. Each person&apos;s earned total is rounded to the nearest dollar.
+            {!ownOnly && <>Not commissioned: <span className="font-bold text-navy/70">Website / no rep</span>, {uncommissioned.orderCount} orders, {money(uncommissioned.sales)} in sales. </>}
+            Orders with more than one rep are split evenly; &ldquo;Website&rdquo; on an order means it was paid online and doesn&apos;t take a share. Commission is on what the customer actually paid, less any shipping charged and refunds. Each person&apos;s earned total is rounded to the nearest dollar.
           </p>
         </div>
 
@@ -295,7 +295,7 @@ export default function CommissionsView({ data, ownOnly, canCreate, canEdit, can
                       <th className={`${thCls} text-left`}>Date</th>
                       <th className={`${thCls} text-left`}>Order</th>
                       <th className={`${thCls} text-left`}>Customer</th>
-                      <th className={`${thCls} text-right`}>Product sales</th>
+                      <th className={`${thCls} text-right`}>Paid</th>
                       <th className={`${thCls} text-right`}>Share</th>
                       <th className={`${thCls} text-right`}>Credited</th>
                       <th className={`${thCls} text-right`}>Commission</th>
@@ -309,7 +309,7 @@ export default function CommissionsView({ data, ownOnly, canCreate, canEdit, can
                           <Link href={`/admin/orders/${o.id}`} className="text-purple hover:underline">#{o.orderNumber}</Link>
                         </td>
                         <td className="px-5 py-3 text-sm text-navy">{o.customer}</td>
-                        <td className="px-5 py-3 text-sm text-navy/70 text-right">{money(o.productSales)}</td>
+                        <td className="px-5 py-3 text-sm text-navy/70 text-right">{money(o.amountPaid)}</td>
                         <td className="px-5 py-3 text-sm text-navy/70 text-right">{o.sharePercent}%</td>
                         <td className="px-5 py-3 text-sm text-navy/70 text-right">{money(o.credited)}</td>
                         <td className="px-5 py-3 text-sm font-bold text-navy text-right">{money(o.commission)}</td>

@@ -146,7 +146,7 @@ export default function SettingsForm({ settings }: { settings: Record<string, st
             onChange={(e) => { setCommissionRate(e.target.value); setCommissionError('') }}
             className="w-full border-2 border-gray-200 rounded-xl px-4 py-2.5 focus:outline-none focus:border-purple"
           />
-          <p className="text-xs text-navy/50 mt-1">Share of product sales (after discounts and refunds) each sales rep earns. Changing it recalculates all earned commission, past orders included.</p>
+          <p className="text-xs text-navy/50 mt-1">Share of what the customer actually paid (less shipping and refunds) that each sales rep earns. Changing it recalculates all earned commission, past orders included.</p>
           {commissionError && <p className="text-red-500 text-sm mt-1">{commissionError}</p>}
         </div>
         <Button type="submit" disabled={savingCommission} className="w-full">

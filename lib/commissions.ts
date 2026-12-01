@@ -1,7 +1,9 @@
 // Sales-rep commissions.
 //
 // Earned: each paid order (not pending/cancelled) has a commissionable base of
-// product subtotal − discount − refunds (never below zero; shipping is excluded).
+// what the customer actually paid: the order total less shipping charged and less
+// refunds (never below zero). The total, not the item prices, is the true sale —
+// reps sometimes sell above or below the listed price.
 // The base is split evenly across the people credited on the order — 'website'
 // (paid online) is ignored for the split — and each earns the configured rate on
 // their share. An order credited only to 'website' earns no commission. Each rep's
@@ -23,7 +25,7 @@ export interface CommissionOrder {
   orderNumber: string
   date: string
   customer: string
-  productSales: number // the order's commissionable base
+  amountPaid: number // the order's commissionable base: total − shipping − refunds
   sharePercent: number // this rep's share of the order, e.g. 100 or 50
   credited: number
   commission: number
@@ -108,8 +110,8 @@ interface OrderRow {
   created_at: string
   customer_name: string
   status: string
-  subtotal: number | null
-  discount_amount: number | null
+  total: number | null
+  shipping_cost: number | null
   sales_reps: string[] | null
 }
 
@@ -120,7 +122,7 @@ export async function getCommissionData(onlyRep?: string): Promise<CommissionDat
   const [ratePercent, people, ordersRes, refundsRes, paymentsRes, accountsRes] = await Promise.all([
     getCommissionRate(),
     getPeople(),
-    db.from('orders').select('id, created_at, customer_name, status, subtotal, discount_amount, sales_reps'),
+    db.from('orders').select('id, created_at, customer_name, status, total, shipping_cost, sales_reps'),
     db.from('payment_events').select('order_id, amount').eq('type', 'refund_issued'),
     db.from('expenses').select('id, amount, date, description, payee, paid_from_account_id').eq('category', COMMISSION_CATEGORY),
     db.from('money_accounts').select('*'),
@@ -147,7 +149,7 @@ export async function getCommissionData(onlyRep?: string): Promise<CommissionDat
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
 
   for (const o of orders) {
-    const base = Math.max(0, round2(Number(o.subtotal ?? 0) - Number(o.discount_amount ?? 0) - (refunds.get(o.id) ?? 0)))
+    const base = Math.max(0, round2(Number(o.total ?? 0) - Number(o.shipping_cost ?? 0) - (refunds.get(o.id) ?? 0)))
     const reps = (o.sales_reps ?? []).filter(Boolean)
     const commissionable = reps.filter((r) => r !== WEBSITE.value)
     if (commissionable.length === 0) {
@@ -168,7 +170,7 @@ export async function getCommissionData(onlyRep?: string): Promise<CommissionDat
         orderNumber: o.id.slice(0, 8).toUpperCase(),
         date: o.created_at.slice(0, 10),
         customer: o.customer_name,
-        productSales: base,
+        amountPaid: base,
         sharePercent: round2(share * 100),
         credited: round2(credited),
         commission: round2(credited * rate),
