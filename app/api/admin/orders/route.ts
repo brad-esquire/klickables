@@ -1,21 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase'
 import { syncOrderTransactions } from '@/lib/moneyLedger'
+import { requireApi } from '@/lib/rbac'
+import { auditChange } from '@/lib/audit'
+import { isKnownPerson } from '@/lib/people'
+import { orderSnapshot, shortOrderId } from '@/lib/auditSnapshots'
 
-const VALID_CASH_HOLDERS = ['kirra', 'ashley', 'lorelei', 'isla']
+async function validSalesReps(reps: unknown): Promise<boolean> {
+  if (!Array.isArray(reps)) return false
+  for (const r of reps) if (typeof r !== 'string' || !(await isKnownPerson(r, true))) return false
+  return true
+}
 
 export async function GET() {
-  const session = await auth()
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const g = await requireApi('orders.view')
+  if (!g.ok) return g.response
   const db = createAdminClient()
   const { data } = await db.from('orders').select('*').order('created_at', { ascending: false })
   return NextResponse.json(data ?? [])
 }
 
 export async function POST(req: NextRequest) {
-  const session = await auth()
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const g = await requireApi('orders.create')
+  if (!g.ok) return g.response
+  const { ctx } = g
 
   const body = await req.json()
   const {
@@ -26,15 +34,14 @@ export async function POST(req: NextRequest) {
   } = body
 
   const VALID_PAYMENT_METHODS = ['stripe', 'cash', 'venmo', 'paypal', 'zelle', 'other']
-  const VALID_SALES_REPS = ['kirra', 'lorelei', 'isla', 'ashley', 'website']
 
   if (payment_method != null && !VALID_PAYMENT_METHODS.includes(payment_method)) {
     return NextResponse.json({ error: 'Invalid payment method' }, { status: 400 })
   }
-  if (cash_holder != null && !VALID_CASH_HOLDERS.includes(cash_holder)) {
+  if (cash_holder != null && (typeof cash_holder !== 'string' || !(await isKnownPerson(cash_holder, false)))) {
     return NextResponse.json({ error: 'Invalid cash holder' }, { status: 400 })
   }
-  if (sales_reps != null && (!Array.isArray(sales_reps) || sales_reps.some((r: unknown) => typeof r !== 'string' || !VALID_SALES_REPS.includes(r)))) {
+  if (sales_reps != null && !(await validSalesReps(sales_reps))) {
     return NextResponse.json({ error: 'Invalid sales reps' }, { status: 400 })
   }
 
@@ -77,6 +84,7 @@ export async function POST(req: NextRequest) {
     payment_method_other: payment_method === 'other' ? (payment_method_other?.trim() || null) : null,
     cash_holder: (payment_method === 'cash' || payment_method === 'other') ? (cash_holder ?? null) : null,
     sales_reps: Array.isArray(sales_reps) ? sales_reps : [],
+    created_by: ctx.user.id,
   }).select().single()
 
   if (orderError || !order) {
@@ -116,10 +124,17 @@ export async function POST(req: NextRequest) {
       amount: total,
       stripe_id: null,
       note,
+      created_by: ctx.user.id,
     })
   }
 
   await syncOrderTransactions(order.id)
+
+  await auditChange(ctx, {
+    action: 'create', page: 'orders', entityType: 'orders', entityId: order.id,
+    summary: `Order #${shortOrderId(order.id)}`,
+    after: (await orderSnapshot(order.id)) ?? order,
+  })
 
   return NextResponse.json({ id: order.id }, { status: 201 })
 }

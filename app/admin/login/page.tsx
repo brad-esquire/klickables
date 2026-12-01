@@ -55,7 +55,11 @@ export default async function AdminLoginPage({
               className="w-full border-2 border-gray-200 rounded-xl px-4 py-2.5 focus:outline-none focus:border-purple transition-colors"
             />
           </div>
-          {error && <p className="text-red-500 text-sm">Invalid email or password</p>}
+          {error && (
+            <p className="text-red-500 text-sm">
+              Invalid email or password. After 5 wrong attempts, sign-in for that email is paused for 15 minutes.
+            </p>
+          )}
           <Button type="submit" size="lg" className="w-full">
             Sign In
           </Button>

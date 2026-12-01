@@ -2,8 +2,10 @@ export const dynamic = 'force-dynamic'
 
 import { createAdminClient } from '@/lib/supabase'
 import { Package, ShoppingBag, AlertTriangle, TrendingUp, Wallet, Users, Trophy, BarChart3, MousePointerClick } from 'lucide-react'
-import { PAYMENT_METHODS, SALES_REPS } from '@/types'
+import { PAYMENT_METHODS } from '@/types'
+import { getPeople, personLabel } from '@/lib/people'
 import { variantLabel } from '@/lib/variants'
+import { requirePage } from '@/lib/rbac'
 
 // Orders that count as an actual sale (excludes pending/cancelled).
 const SALE_STATUSES = ['paid', 'fulfilled', 'shipped', 'out_for_delivery']
@@ -72,8 +74,9 @@ async function getDashboardStats() {
       repTotals.set(rep, (repTotals.get(rep) ?? 0) + share)
     }
   }
+  const people = await getPeople()
   const bySalesRep = [...repTotals.entries()].map(([rep, amount]) => ({
-    label: SALES_REPS.find((sr) => sr.value === rep)?.label ?? rep,
+    label: personLabel(people, rep),
     amount,
   })).sort((a, b) => b.amount - a.amount)
   if (unattributedRep > 0) bySalesRep.push({ label: 'Unattributed', amount: unattributedRep })
@@ -131,6 +134,7 @@ async function getDashboardStats() {
 }
 
 export default async function AdminDashboard() {
+  await requirePage('dashboard.view')
   const { totalOrders, pendingOrders, lifetimeUnits, totalRevenue, totalExpenses, netIncome, lowStock, byPaymentMethod, bySalesRep, topProducts, monthlySales } = await getDashboardStats()
 
   const isProfit = netIncome >= 0

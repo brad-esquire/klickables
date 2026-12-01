@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic'
 import Link from 'next/link'
 import { Download } from 'lucide-react'
 import { getAccountingData, type DateRange } from '@/lib/accounting'
+import { requirePage } from '@/lib/rbac'
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -19,6 +20,7 @@ function rangeQuery(r: DateRange): string {
 }
 
 export default async function AccountingPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string }> }) {
+  await requirePage('accounting.view')
   const sp = await searchParams
   const range: DateRange = {
     from: sp.from && DATE.test(sp.from) ? sp.from : null,

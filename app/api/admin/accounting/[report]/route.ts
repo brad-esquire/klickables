@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@/lib/auth'
+import { requireApi } from '@/lib/rbac'
 import { getAccountingData, ordersCsv, expensesCsv, summaryCsv, type DateRange } from '@/lib/accounting'
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ report: string }> }) {
-  const session = await auth()
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const g = await requireApi('accounting.view')
+  if (!g.ok) return g.response
 
   const { report } = await params
   if (report !== 'orders' && report !== 'expenses' && report !== 'summary') {

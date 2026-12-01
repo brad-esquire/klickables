@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import Badge from '@/components/ui/Badge'
-import { PAYMENT_METHODS, SALES_REPS, CASH_HOLDERS } from '@/types'
+import { PAYMENT_METHODS } from '@/types'
+import type { PersonOption } from '@/lib/people'
 import type { Order, OrderStatus } from '@/types'
 
 const statusVariant: Record<string, 'green' | 'pink' | 'navy' | 'red'> = {
@@ -26,7 +27,8 @@ const ORDER_STATUSES: { value: OrderStatus; label: string }[] = [
 
 const selectCls = 'border-2 border-gray-200 rounded-xl px-3 py-2 text-sm font-semibold text-navy focus:outline-none focus:border-purple bg-white'
 
-export default function OrdersTable({ orders }: { orders: Order[] }) {
+// `people` maps handles to names for display; the filter options come from the page.
+export default function OrdersTable({ orders, repOptions, cashOptions, people }: { orders: Order[]; repOptions: PersonOption[]; cashOptions: PersonOption[]; people: Record<string, string> }) {
   const [status, setStatus] = useState('')
   const [salesRep, setSalesRep] = useState('')
   const [paymentMethod, setPaymentMethod] = useState('')
@@ -35,7 +37,7 @@ export default function OrdersTable({ orders }: { orders: Order[] }) {
   const filtered = useMemo(() => {
     return orders.filter((o) => {
       if (status && o.status !== status) return false
-      if (salesRep && !(o.sales_reps ?? []).includes(salesRep as never)) return false
+      if (salesRep && !(o.sales_reps ?? []).includes(salesRep)) return false
       if (paymentMethod && o.payment_method !== paymentMethod) return false
       if (cashHolder && o.cash_holder !== cashHolder) return false
       return true
@@ -53,7 +55,7 @@ export default function OrdersTable({ orders }: { orders: Order[] }) {
         </select>
         <select value={salesRep} onChange={(e) => setSalesRep(e.target.value)} className={selectCls}>
           <option value="">All sales reps</option>
-          {SALES_REPS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+          {repOptions.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
         </select>
         <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} className={selectCls}>
           <option value="">All payments</option>
@@ -61,7 +63,7 @@ export default function OrdersTable({ orders }: { orders: Order[] }) {
         </select>
         <select value={cashHolder} onChange={(e) => setCashHolder(e.target.value)} className={selectCls}>
           <option value="">All cash holders</option>
-          {CASH_HOLDERS.map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}
+          {cashOptions.map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}
         </select>
         {hasFilters && (
           <button
@@ -116,12 +118,12 @@ export default function OrdersTable({ orders }: { orders: Order[] }) {
                   </td>
                   <td className="px-5 py-4 text-sm text-navy/70">
                     {order.cash_holder
-                      ? (CASH_HOLDERS.find((h) => h.value === order.cash_holder)?.label ?? order.cash_holder)
+                      ? (people[order.cash_holder] ?? order.cash_holder)
                       : <span className="text-navy/30">—</span>}
                   </td>
                   <td className="px-5 py-4 text-sm text-navy/70">
                     {order.sales_reps && order.sales_reps.length > 0
-                      ? order.sales_reps.map((r) => SALES_REPS.find((sr) => sr.value === r)?.label ?? r).join(', ')
+                      ? order.sales_reps.map((r) => people[r] ?? r).join(', ')
                       : <span className="text-navy/30">—</span>}
                   </td>
                   <td className="px-5 py-4 text-sm text-navy/60">

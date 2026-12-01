@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase'
+import { requireApi } from '@/lib/rbac'
+import { auditChange, loadRow } from '@/lib/audit'
+import { ledgerSummary } from '@/lib/auditSnapshots'
 
 const MANUAL_KINDS = new Set(['transfer', 'reimbursement', 'adjustment', 'expense', 'sale'])
 
 export async function GET(req: NextRequest) {
-  const session = await auth()
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const g = await requireApi('money.view')
+  if (!g.ok) return g.response
   const url = new URL(req.url)
   const accountId = url.searchParams.get('account_id')
   const kind      = url.searchParams.get('kind')
@@ -25,8 +27,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const session = await auth()
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const g = await requireApi('money.create')
+  if (!g.ok) return g.response
+  const { ctx } = g
   const body = await req.json()
   const { kind, from_account_id, to_account_id, amount, occurred_at, description, notes } = body as {
     kind: string; from_account_id: string | null; to_account_id: string | null
@@ -58,7 +61,13 @@ export async function POST(req: NextRequest) {
     description: description?.trim() || null,
     notes: notes?.trim() || null,
     manual_override: true,
+    created_by: ctx.user.id,
   }).select().single()
   if (error) return NextResponse.json({ error: 'Failed to create transaction' }, { status: 500 })
+  const after = (await loadRow('money_transactions', data.id)) ?? data
+  await auditChange(ctx, {
+    action: 'create', page: 'money', entityType: 'money_transactions', entityId: data.id,
+    summary: ledgerSummary(after), after, ignore: ['manual_override'],
+  })
   return NextResponse.json(data, { status: 201 })
 }

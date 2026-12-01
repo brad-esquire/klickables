@@ -5,6 +5,7 @@ import Image from 'next/image'
 import { createAdminClient } from '@/lib/supabase'
 import Badge from '@/components/ui/Badge'
 import type { Order, OrderItem } from '@/types'
+import { requirePage } from '@/lib/rbac'
 
 type OrderWithItems = Order & { order_items: OrderItem[] }
 
@@ -35,6 +36,7 @@ type AggItem = {
 }
 
 export default async function ProductionQueuePage() {
+  await requirePage('production.view')
   const db = createAdminClient()
   const [orders, productsRes, variantsRes] = await Promise.all([
     getUnfulfilledOrders(),

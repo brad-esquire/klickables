@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic'
 
 import { createAdminClient } from '@/lib/supabase'
 import SettingsForm from '@/components/admin/SettingsForm'
+import { requirePage } from '@/lib/rbac'
 
 async function getSettings() {
   const db = createAdminClient()
@@ -10,6 +11,7 @@ async function getSettings() {
 }
 
 export default async function AdminSettingsPage() {
+  await requirePage('settings.view')
   const settings = await getSettings()
 
   return (

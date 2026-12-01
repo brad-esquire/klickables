@@ -5,8 +5,10 @@ import { createAdminClient } from '@/lib/supabase'
 import ExpenseModal from '@/components/admin/ExpenseModal'
 import DeleteExpenseButton from '@/components/admin/DeleteExpenseButton'
 import PostageEntryButton from '@/components/admin/PostageEntryButton'
-import { COMMISSION_CATEGORY, SALES_REPS } from '@/types'
+import { COMMISSION_CATEGORY } from '@/types'
+import { getPeople, personLabel } from '@/lib/people'
 import type { Expense, MoneyAccount, PaymentEvent } from '@/types'
+import { requirePage } from '@/lib/rbac'
 
 interface ExpenseRow {
   id: string
@@ -118,7 +120,8 @@ const categoryColors: Record<string, string> = {
 }
 
 export default async function ExpensesPage() {
-  const { rows, accountsById } = await getAllExpenses()
+  await requirePage('expenses.view')
+  const [{ rows, accountsById }, people] = await Promise.all([getAllExpenses(), getPeople()])
 
   const total = rows.reduce((s, e) => s + e.amount, 0)
 
@@ -214,7 +217,7 @@ export default async function ExpensesPage() {
                         </span>
                       </td>
                       <td className={`px-5 py-3.5 text-sm whitespace-nowrap ${e.payee ? 'font-semibold text-navy/70' : 'text-navy/40'}`}>
-                        {e.payee ? SALES_REPS.find((r) => r.value === e.payee)?.label ?? e.payee : '—'}
+                        {e.payee ? personLabel(people, e.payee) : '—'}
                       </td>
                       <td className={`px-5 py-3.5 text-sm whitespace-nowrap ${paidFrom.muted ? 'text-navy/40 italic' : 'text-navy/70'}`}>
                         {e.source === 'order' && e.orderId ? (

@@ -8,7 +8,8 @@
 
 import 'server-only'
 import { createAdminClient } from './supabase'
-import { PAYMENT_METHODS, SALES_REPS, type MoneyAccount, type PaymentMethod } from '@/types'
+import { PAYMENT_METHODS, type MoneyAccount, type PaymentMethod } from '@/types'
+import { getPeople, personLabel } from './people'
 
 export interface DateRange {
   from: string | null // YYYY-MM-DD inclusive
@@ -114,7 +115,8 @@ export async function getAccountingData(range: DateRange): Promise<AccountingDat
   const db = createAdminClient()
   // The shop's volume is far below Supabase's 1,000-row response cap; if order
   // items or payment events ever approach it, these reads need paginating.
-  const [ordersRes, itemsRes, eventsRes, expensesRes, autoFeesRes, accountsRes] = await Promise.all([
+  const [people, ordersRes, itemsRes, eventsRes, expensesRes, autoFeesRes, accountsRes] = await Promise.all([
+    getPeople(),
     db.from('orders').select('*'),
     db.from('order_items').select('order_id, product_name, variant_label, quantity'),
     db.from('payment_events').select('id, order_id, type, amount, note, paid_from_account_id, created_at').in('type', ['stripe_fee', 'postage_cost', 'refund_issued']),
@@ -166,7 +168,7 @@ export async function getAccountingData(range: DateRange): Promise<AccountingDat
         status: capitalize(o.status),
         fulfillment: capitalize(o.fulfillment_type),
         paymentMethod: paymentMethodLabel(o.payment_method, o.payment_method_other, o.stripe_payment_intent_id),
-        cashHeldBy: o.payment_method === 'cash' ? capitalize(o.cash_holder) : '',
+        cashHeldBy: o.payment_method === 'cash' ? personLabel(people, o.cash_holder) : '',
         items: its.map((i) => `${i.quantity}× ${i.product_name.trim()}${i.variant_label?.trim() ? ` (${i.variant_label.trim()})` : ''}`).join('; '),
         itemCount: its.reduce((s, i) => s + Number(i.quantity), 0),
         subtotal: round2(Number(o.subtotal ?? 0)),
@@ -188,7 +190,7 @@ export async function getAccountingData(range: DateRange): Promise<AccountingDat
       date: e.date.slice(0, 10),
       description: e.description,
       category: e.category,
-      paidTo: e.payee ? SALES_REPS.find((r) => r.value === e.payee)?.label ?? e.payee : '',
+      paidTo: e.payee ? personLabel(people, e.payee) : '',
       paidFrom: accountName(e.paid_from_account_id),
       amount: round2(Number(e.amount)),
       source: 'Manual entry',

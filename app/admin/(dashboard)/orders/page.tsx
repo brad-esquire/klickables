@@ -6,6 +6,8 @@ import Button from '@/components/ui/Button'
 import { Plus } from 'lucide-react'
 import OrdersTable from '@/components/admin/OrdersTable'
 import type { Order } from '@/types'
+import { requirePage } from '@/lib/rbac'
+import { cashHolderOptions, getPeople, labelMap, repOptions } from '@/lib/people'
 
 async function getOrders(): Promise<Order[]> {
   const db = createAdminClient()
@@ -14,7 +16,11 @@ async function getOrders(): Promise<Order[]> {
 }
 
 export default async function AdminOrdersPage() {
-  const orders = await getOrders()
+  await requirePage('orders.view')
+  const [orders, people] = await Promise.all([getOrders(), getPeople()])
+  // Filters also offer anyone found on existing orders (e.g. since deactivated).
+  const onOrders = orders.flatMap((o) => [...(o.sales_reps ?? []), o.cash_holder])
+  const [reps, cash] = await Promise.all([repOptions(onOrders), cashHolderOptions(orders.map((o) => o.cash_holder))])
 
   return (
     <div>
@@ -31,7 +37,7 @@ export default async function AdminOrdersPage() {
           <p className="font-semibold">No orders yet.</p>
         </div>
       ) : (
-        <OrdersTable orders={orders} />
+        <OrdersTable orders={orders} repOptions={reps} cashOptions={cash} people={labelMap(people)} />
       )}
     </div>
   )

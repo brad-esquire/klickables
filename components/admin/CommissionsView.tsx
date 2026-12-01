@@ -34,7 +34,15 @@ interface PaymentForm {
   note: string
 }
 
-export default function CommissionsView({ data }: { data: CommissionData }) {
+interface Props {
+  data: CommissionData
+  ownOnly: boolean // a rep viewing their own figures only
+  canCreate: boolean
+  canEdit: boolean
+  canDelete: boolean
+}
+
+export default function CommissionsView({ data, ownOnly, canCreate, canEdit, canDelete }: Props) {
   const router = useRouter()
   const { reps, payments, ratePercent, uncommissioned, accounts } = data
 
@@ -116,15 +124,17 @@ export default function CommissionsView({ data }: { data: CommissionData }) {
     <div className="max-w-5xl">
       <div className="flex flex-wrap items-start justify-between gap-4 mb-8">
         <div>
-          <h1 className="text-3xl font-black text-navy">Commissions</h1>
+          <h1 className="text-3xl font-black text-navy">{ownOnly ? 'My Commission' : 'Commissions'}</h1>
           <p className="text-navy/50 text-sm mt-1">
-            Each rep earns {ratePercent}% of the product sales they&apos;re credited with. Figures are all-time.{' '}
-            <Link href="/admin/settings" className="text-purple hover:underline">Change rate</Link>
+            {ownOnly ? 'You earn' : 'Each rep earns'} {ratePercent}% of the product sales {ownOnly ? 'you’re' : 'they’re'} credited with, rounded to the nearest dollar. Figures are all-time.{' '}
+            {!ownOnly && <Link href="/admin/settings" className="text-purple hover:underline">Change rate</Link>}
           </p>
         </div>
-        <Button onClick={() => openNew(reps[0]?.rep ?? '')}>
-          <Plus size={16} className="mr-1.5" />Record payment
-        </Button>
+        {canCreate && (
+          <Button onClick={() => openNew(reps[0]?.rep ?? '')}>
+            <Plus size={16} className="mr-1.5" />Record payment
+          </Button>
+        )}
       </div>
 
       {notice && (
@@ -176,12 +186,14 @@ export default function CommissionsView({ data }: { data: CommissionData }) {
                       >
                         Orders
                       </button>
-                      <button
-                        onClick={() => openNew(r.rep)}
-                        className="ml-2 text-xs font-bold text-white bg-pink rounded-lg px-3 py-2 hover:opacity-90 cursor-pointer"
-                      >
-                        Pay
-                      </button>
+                      {canCreate && (
+                        <button
+                          onClick={() => openNew(r.rep)}
+                          className="ml-2 text-xs font-bold text-white bg-pink rounded-lg px-3 py-2 hover:opacity-90 cursor-pointer"
+                        >
+                          Pay
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -200,19 +212,19 @@ export default function CommissionsView({ data }: { data: CommissionData }) {
             </table>
           </div>
           <p className="px-5 py-3 text-xs text-navy/50 border-t border-gray-100">
-            Not commissioned: <span className="font-bold text-navy/70">Website / no rep</span>, {uncommissioned.orderCount} orders, {money(uncommissioned.sales)} in product sales.
-            Orders with more than one rep are split evenly. Commission is on product sales after discounts and refunds; shipping isn&apos;t included.
+            {!ownOnly && <>Not commissioned: <span className="font-bold text-navy/70">Website / no rep</span>, {uncommissioned.orderCount} orders, {money(uncommissioned.sales)} in product sales. </>}
+            Orders with more than one rep are split evenly. Commission is on product sales after discounts and refunds; shipping isn&apos;t included. Each person&apos;s earned total is rounded to the nearest dollar.
           </p>
         </div>
 
         {/* Payments */}
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
           <div className="px-5 pt-5 pb-2">
-            <h2 className="font-black text-navy text-sm uppercase tracking-wide">Commission payments</h2>
+            <h2 className="font-black text-navy text-sm uppercase tracking-wide">{ownOnly ? 'Payments to me' : 'Commission payments'}</h2>
             <p className="text-xs text-navy/50 mt-1">Each payment is also an expense in the <span className="font-bold text-navy/70">Commission Payment</span> category, so it&apos;s counted in Expenses, Money and Accounting.</p>
           </div>
           {payments.length === 0 ? (
-            <p className="px-5 pb-6 pt-2 text-sm text-navy/40">No commission payments recorded yet.</p>
+            <p className="px-5 pb-6 pt-2 text-sm text-navy/40">{ownOnly ? 'No commission has been paid to you yet.' : 'No commission payments recorded yet.'}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[640px]">
@@ -236,12 +248,16 @@ export default function CommissionsView({ data }: { data: CommissionData }) {
                       <td className="px-5 py-3.5 text-sm font-bold text-navy text-right whitespace-nowrap">{money(p.amount)}</td>
                       <td className="px-3 py-3.5">
                         <div className="flex items-center gap-1">
+{canEdit && (
                           <button onClick={() => openEdit(p)} aria-label={`Edit payment to ${p.repName}`} className="p-1.5 text-navy/40 hover:text-navy transition-colors cursor-pointer rounded-lg hover:bg-gray-100">
                             <Pencil size={14} />
                           </button>
+                          )}
+                          {canDelete && (
                           <button onClick={() => remove(p)} aria-label={`Delete payment to ${p.repName}`} className="p-1.5 text-navy/40 hover:text-red-500 transition-colors cursor-pointer rounded-lg hover:bg-red-50">
                             <Trash2 size={14} />
                           </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -311,7 +327,7 @@ export default function CommissionsView({ data }: { data: CommissionData }) {
               )}
             </div>
             <div className="flex items-center justify-between gap-3 px-6 py-4 border-t border-gray-100">
-              <p className="text-xs text-navy/50">Order numbers open the order. Shared orders are split evenly between reps.</p>
+              <p className="text-xs text-navy/50">Order numbers open the order. Shared orders are split evenly between reps. The commission total is rounded to the nearest dollar.</p>
               <Button variant="outline" size="sm" onClick={() => setOrdersFor(null)}>Close</Button>
             </div>
           </div>

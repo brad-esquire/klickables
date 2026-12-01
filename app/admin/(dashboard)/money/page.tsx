@@ -8,6 +8,7 @@ import MoneyMovementModal from '@/components/admin/MoneyMovementModal'
 import MoneyAccountsManager from '@/components/admin/MoneyAccountsManager'
 import BackfillButton from '@/components/admin/BackfillButton'
 import type { MoneyAccount, MoneyTransaction } from '@/types'
+import { requirePage } from '@/lib/rbac'
 
 async function load() {
   const db = createAdminClient()
@@ -29,6 +30,7 @@ async function load() {
 }
 
 export default async function MoneyPage() {
+  await requirePage('money.view')
   const { balances, accounts, activeAccounts, transactions, unassignedCashCount } = await load()
 
   const totalCompanyAssets = balances

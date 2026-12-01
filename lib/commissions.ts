@@ -4,7 +4,10 @@
 // product subtotal − discount − refunds (never below zero; shipping is excluded).
 // The base is split evenly across every rep listed on the order — the same split
 // the order page and dashboard show — and each commissionable rep earns the
-// configured rate on their share. A 'website' share earns nothing.
+// configured rate on their share. A 'website' share earns nothing. Each rep's
+// total earned is rounded to the nearest dollar.
+//
+// Reps are admin users (lib/people.ts): `sales_reps` and `payee` hold their handle.
 //
 // Paid: commission payments are expenses in COMMISSION_CATEGORY with `payee` set
 // to the rep, so they flow into the Expenses page, the Money ledger and the
@@ -12,7 +15,8 @@
 
 import 'server-only'
 import { createAdminClient } from './supabase'
-import { COMMISSION_CATEGORY, COMMISSION_REPS, DEFAULT_COMMISSION_RATE, type MoneyAccount } from '@/types'
+import { COMMISSION_CATEGORY, DEFAULT_COMMISSION_RATE, type MoneyAccount } from '@/types'
+import { getPeople, isKnownPerson, personLabel, pickablePeople, WEBSITE, type Person } from './people'
 
 export interface CommissionOrder {
   id: string
@@ -57,35 +61,32 @@ export interface CommissionData {
 
 const round2 = (n: number) => Math.round(n * 100) / 100
 
-export function repName(rep: string): string {
-  return COMMISSION_REPS.find((r) => r.value === rep)?.label ?? rep
-}
-
 // The expense description carries the note so it reads well on the Expenses page
-// and in exports; noteFromDescription recovers it for editing.
-export function commissionDescription(rep: string, note: string): string {
-  const base = `Commission — ${repName(rep)}`
+// and in exports; noteFromDescription recovers it for editing. The note is
+// whatever follows the first " (" — robust to the person being renamed since.
+export function commissionDescription(name: string, note: string): string {
+  const base = `Commission — ${name}`
   return note ? `${base} (${note})` : base
 }
 
-export function noteFromDescription(rep: string, description: string): string {
-  const prefix = `Commission — ${repName(rep)} (`
-  return description.startsWith(prefix) && description.endsWith(')') ? description.slice(prefix.length, -1) : ''
+export function noteFromDescription(description: string): string {
+  const m = /^Commission — .*? \((.*)\)$/.exec(description)
+  return m ? m[1] : ''
 }
 
 const PAYMENT_DATE = /^\d{4}-\d{2}-\d{2}$/
 
 // Turns a commission-payment request body into an expenses row, or an error message.
-export function paymentToExpense(body: unknown): { row: Record<string, unknown> } | { error: string } {
+export async function paymentToExpense(body: unknown): Promise<{ row: Record<string, unknown> } | { error: string }> {
   const { rep, amount, date, note, paid_from_account_id } = (body ?? {}) as Record<string, unknown>
-  if (typeof rep !== 'string' || !COMMISSION_REPS.some((r) => r.value === rep)) return { error: 'Choose who was paid.' }
+  if (typeof rep !== 'string' || !(await isKnownPerson(rep, false))) return { error: 'Choose who was paid.' }
   const amt = Math.round(Number(amount) * 100) / 100
   if (!Number.isFinite(amt) || amt <= 0) return { error: 'Enter an amount greater than zero.' }
   if (typeof date !== 'string' || !PAYMENT_DATE.test(date)) return { error: 'Enter the payment date.' }
   const cleanNote = typeof note === 'string' ? note.trim().slice(0, 200) : ''
   return {
     row: {
-      description: commissionDescription(rep, cleanNote),
+      description: commissionDescription(personLabel(await getPeople(), rep), cleanNote),
       amount: amt,
       category: COMMISSION_CATEGORY,
       date,
@@ -112,10 +113,13 @@ interface OrderRow {
   sales_reps: string[] | null
 }
 
-export async function getCommissionData(): Promise<CommissionData> {
+// `onlyRep` limits everything to one person's figures — what a rep sees when
+// they can view their own commission but not everyone's.
+export async function getCommissionData(onlyRep?: string): Promise<CommissionData> {
   const db = createAdminClient()
-  const [ratePercent, ordersRes, refundsRes, paymentsRes, accountsRes] = await Promise.all([
+  const [ratePercent, people, ordersRes, refundsRes, paymentsRes, accountsRes] = await Promise.all([
     getCommissionRate(),
+    getPeople(),
     db.from('orders').select('id, created_at, customer_name, status, subtotal, discount_amount, sales_reps'),
     db.from('payment_events').select('order_id, amount').eq('type', 'refund_issued'),
     db.from('expenses').select('id, amount, date, description, payee, paid_from_account_id').eq('category', COMMISSION_CATEGORY),
@@ -128,9 +132,14 @@ export async function getCommissionData(): Promise<CommissionData> {
     refunds.set(r.order_id, (refunds.get(r.order_id) ?? 0) + Number(r.amount))
   }
 
-  const byRep = new Map<string, RepCommission>(
-    COMMISSION_REPS.map((r) => [r.value, { rep: r.value, name: r.label, orderCount: 0, sales: 0, earned: 0, paid: 0, owed: 0, orders: [] }]),
-  )
+  const blank = (rep: string): RepCommission => ({ rep, name: personLabel(people as Person[], rep), orderCount: 0, sales: 0, earned: 0, paid: 0, owed: 0, orders: [] })
+  // Everyone who can currently be credited, plus anyone found on past orders or
+  // payments (e.g. since deactivated), so history never drops off the report.
+  const byRep = new Map<string, RepCommission>(pickablePeople(people).map((p) => [p.value, blank(p.value)]))
+  const repFor = (handle: string) => {
+    if (!byRep.has(handle)) byRep.set(handle, blank(handle))
+    return byRep.get(handle)!
+  }
   const uncommissioned = { orderCount: 0, sales: 0 }
 
   const orders = ((ordersRes.data ?? []) as OrderRow[])
@@ -140,7 +149,7 @@ export async function getCommissionData(): Promise<CommissionData> {
   for (const o of orders) {
     const base = Math.max(0, round2(Number(o.subtotal ?? 0) - Number(o.discount_amount ?? 0) - (refunds.get(o.id) ?? 0)))
     const reps = (o.sales_reps ?? []).filter(Boolean)
-    const commissionable = reps.filter((r) => byRep.has(r))
+    const commissionable = reps.filter((r) => r !== WEBSITE.value)
     if (commissionable.length === 0) {
       uncommissioned.orderCount += 1
       uncommissioned.sales += base
@@ -150,7 +159,7 @@ export async function getCommissionData(): Promise<CommissionData> {
     const share = 1 / reps.length
     if (commissionable.length < reps.length) uncommissioned.sales += base * share * (reps.length - commissionable.length)
     for (const rep of commissionable) {
-      const r = byRep.get(rep)!
+      const r = repFor(rep)
       const credited = base * share
       r.orderCount += 1
       r.sales += credited
@@ -177,33 +186,36 @@ export async function getCommissionData(): Promise<CommissionData> {
       return {
         id: p.id,
         rep: p.payee!,
-        repName: repName(p.payee!),
+        repName: personLabel(people, p.payee!),
         amount: round2(Number(p.amount)),
         date: p.date.slice(0, 10),
-        note: noteFromDescription(p.payee!, p.description),
+        note: noteFromDescription(p.description),
         paidFromAccountId: p.paid_from_account_id,
         paidFromName: acct ? accountLabel(acct) : '',
       }
     })
     .sort((a, b) => b.date.localeCompare(a.date))
 
-  for (const p of payments) {
-    const r = byRep.get(p.rep)
-    if (r) r.paid += p.amount
-  }
+  for (const p of payments) repFor(p.rep).paid += p.amount
 
-  const reps = [...byRep.values()].map((r) => {
+  const allReps = [...byRep.values()].map((r) => {
     const sales = round2(r.sales)
-    const earned = round2(r.sales * rate)
+    // Earned is rounded to the nearest whole dollar (on the rep's total, not per
+    // order, so rounding doesn't accumulate) so payouts come out to even dollars.
+    const earned = Math.round(r.sales * rate)
     const paid = round2(r.paid)
     return { ...r, sales, earned, paid, owed: round2(earned - paid) }
   })
+  // Inactive people with no history are left off; everyone else is listed by name.
+  const listed = allReps
+    .filter((r) => r.orderCount > 0 || r.paid > 0 || pickablePeople(people).some((p) => p.value === r.rep))
+    .sort((a, b) => a.name.localeCompare(b.name))
 
   return {
     ratePercent,
-    reps,
-    payments,
-    uncommissioned: { orderCount: uncommissioned.orderCount, sales: round2(uncommissioned.sales) },
+    reps: onlyRep ? listed.filter((r) => r.rep === onlyRep).concat(listed.some((r) => r.rep === onlyRep) ? [] : [blank(onlyRep)]) : listed,
+    payments: onlyRep ? payments.filter((p) => p.rep === onlyRep) : payments,
+    uncommissioned: onlyRep ? { orderCount: 0, sales: 0 } : { orderCount: uncommissioned.orderCount, sales: round2(uncommissioned.sales) },
     accounts: [...accounts.values()]
       .filter((a) => !a.archived)
       .sort((a, b) => a.sort_order - b.sort_order)

@@ -5,6 +5,7 @@ import Badge from '@/components/ui/Badge'
 import AddDiscountForm from '@/components/admin/AddDiscountForm'
 import DiscountToggle from '@/components/admin/DiscountToggle'
 import type { DiscountCode } from '@/types'
+import { requirePage } from '@/lib/rbac'
 
 async function getDiscounts(): Promise<DiscountCode[]> {
   const db = createAdminClient()
@@ -13,6 +14,7 @@ async function getDiscounts(): Promise<DiscountCode[]> {
 }
 
 export default async function AdminDiscountsPage() {
+  await requirePage('discounts.view')
   const discounts = await getDiscounts()
 
   return (

@@ -36,6 +36,7 @@ const JSON_FIELDS: Record<string, string[]> = {
   orders: ['shipping_address', 'sales_reps'],
   products: ['images', 'personalization_emojis'],
   order_items: ['customization'],
+  audit_log: ['changes'],
 }
 
 // Fields stored as 0/1 integers that need coercion to boolean
@@ -43,6 +44,9 @@ const BOOL_FIELDS: Record<string, string[]> = {
   products: ['active', 'ignore_stock', 'personalization_enabled'],
   product_variants: ['active'],
   discount_codes: ['active'],
+  admin_users: ['active', 'must_change_password'],
+  roles: ['is_system'],
+  audit_log: ['via_grace'],
 }
 
 // ─── DB singleton ─────────────────────────────────────────────────────────────

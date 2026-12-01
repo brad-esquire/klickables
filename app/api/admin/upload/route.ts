@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@/lib/auth'
+import { requireApi } from '@/lib/rbac'
 import { getStore } from '@netlify/blobs'
 
 const ALLOWED_TYPES = [
@@ -10,9 +10,11 @@ const ALLOWED_TYPES = [
 // Netlify Functions cap incoming request bodies at ~6 MB. We sit just below that.
 const MAX_SIZE = 5.5 * 1024 * 1024
 
+// Only the product form uploads media. Uploading creates no record by itself —
+// the URL is saved (and audited) with the product.
 export async function POST(req: NextRequest) {
-  const session = await auth()
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const g = await requireApi(['products.create', 'products.edit'])
+  if (!g.ok) return g.response
 
   const formData = await req.formData()
   const file = formData.get('image') as File | null

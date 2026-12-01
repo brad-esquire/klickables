@@ -4,8 +4,9 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Button from '@/components/ui/Button'
 import { Plus, Trash2, Loader2 } from 'lucide-react'
-import { PAYMENT_METHODS, SALES_REPS, CASH_HOLDERS } from '@/types'
-import type { CartItemCustomization, CashHolder, Order, OrderItem, PaymentMethod, Product, ProductVariant, SalesRep } from '@/types'
+import { PAYMENT_METHODS } from '@/types'
+import type { PersonOption } from '@/lib/people'
+import type { CartItemCustomization, Order, OrderItem, PaymentMethod, Product, ProductVariant } from '@/types'
 import { variantLabel } from '@/lib/variants'
 
 type ProductWithVariants = Product & { product_variants: ProductVariant[] }
@@ -31,10 +32,13 @@ const inputCls = 'w-full border-2 border-gray-200 rounded-xl px-4 py-2.5 focus:o
 const labelCls = 'block text-sm font-bold text-navy mb-1'
 
 interface Props {
+  // Sales reps and cash holders are admin users, passed in by the page.
+  repOptions: PersonOption[]
+  cashOptions: PersonOption[]
   order: Order & { order_items: OrderItem[] }
 }
 
-export default function EditOrderForm({ order }: Props) {
+export default function EditOrderForm({ order, repOptions, cashOptions }: Props) {
   const router = useRouter()
 
   const [products, setProducts] = useState<ProductWithVariants[]>([])
@@ -78,8 +82,8 @@ export default function EditOrderForm({ order }: Props) {
   const [status, setStatus] = useState(order.status)
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | ''>(order.payment_method ?? '')
   const [paymentMethodOther, setPaymentMethodOther] = useState(order.payment_method_other ?? '')
-  const [cashHolder, setCashHolder] = useState<CashHolder | ''>(order.cash_holder ?? '')
-  const [salesReps, setSalesReps] = useState<SalesRep[]>(order.sales_reps ?? [])
+  const [cashHolder, setCashHolder] = useState<string>(order.cash_holder ?? '')
+  const [salesReps, setSalesReps] = useState<string[]>(order.sales_reps ?? [])
   const [totalInput, setTotalInput] = useState(String(order.total ?? 0))
   const [totalManuallyEdited, setTotalManuallyEdited] = useState(true)
   const [submitting, setSubmitting] = useState(false)
@@ -425,9 +429,9 @@ export default function EditOrderForm({ order }: Props) {
         {(paymentMethod === 'cash' || paymentMethod === 'other') && (
           <div>
             <label className={labelCls}>Cash Holder <span className="font-normal text-navy/40">(who physically has the money)</span></label>
-            <select value={cashHolder} onChange={(e) => setCashHolder(e.target.value as CashHolder | '')} className={inputCls}>
+            <select value={cashHolder} onChange={(e) => setCashHolder(e.target.value)} className={inputCls}>
               <option value="">Select…</option>
-              {CASH_HOLDERS.map((h) => (
+              {cashOptions.map((h) => (
                 <option key={h.value} value={h.value}>{h.label}</option>
               ))}
             </select>
@@ -436,7 +440,7 @@ export default function EditOrderForm({ order }: Props) {
         <div>
           <label className={labelCls}>Sales Rep <span className="font-normal text-navy/40">(select one or more — sales split evenly)</span></label>
           <div className="flex flex-wrap gap-2">
-            {SALES_REPS.map((rep) => {
+            {repOptions.map((rep) => {
               const active = salesReps.includes(rep.value)
               return (
                 <button

@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase'
 import { getStripe, isLegacyStripePayment, LEGACY_REFUND_MESSAGE } from '@/lib/stripe'
 import { syncOrderTransactions } from '@/lib/moneyLedger'
+import { requireApi } from '@/lib/rbac'
+import { auditChange, loadRow } from '@/lib/audit'
+import { money, shortOrderId } from '@/lib/auditSnapshots'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await auth()
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  // Refunds move real money, so they need Orders Edit outright (no grace period).
+  const g = await requireApi('orders.edit')
+  if (!g.ok) return g.response
+  const { ctx } = g
 
   const { id } = await params
   const { amount, note } = await req.json()
@@ -41,20 +45,35 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: message }, { status: 400 })
   }
 
-  await db.from('payment_events').insert({
+  const { data: ev } = await db.from('payment_events').insert({
     order_id: id,
     type: 'refund_issued',
     amount: refundAmount,
     stripe_id: stripeRefundId,
     note: note || null,
-  })
+    created_by: ctx.user.id,
+  }).select().single()
 
   // Mark order cancelled if full refund
+  const orderBefore = await loadRow('orders', id)
   if (refundAmount >= order.total) {
     await db.from('orders').update({ status: 'cancelled' }).eq('id', id)
   }
 
   await syncOrderTransactions(id)
+
+  const evRow = ev?.id ? await loadRow('payment_events', ev.id) : null
+  await auditChange(ctx, {
+    action: 'create', page: 'orders', entityType: 'payment_events', entityId: ev?.id ?? stripeRefundId, ignore: ['order_id'],
+    summary: `Refund on order #${shortOrderId(id)}, ${money(refundAmount)}`,
+    after: evRow ?? { order_id: id, type: 'refund_issued', amount: refundAmount, stripe_id: stripeRefundId, note: note || null },
+  })
+  if (refundAmount >= order.total) {
+    await auditChange(ctx, {
+      action: 'update', page: 'orders', entityType: 'orders', entityId: id,
+      summary: `Order #${shortOrderId(id)}`, before: orderBefore, after: await loadRow('orders', id),
+    })
+  }
 
   return NextResponse.json({ success: true, refundId: stripeRefundId })
 }

@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { createAdminClient } from '@/lib/supabase'
 import Button from '@/components/ui/Button'
 import ProductSortList from '@/components/admin/ProductSortList'
+import { requirePage } from '@/lib/rbac'
 
 // Orders that count as an actual sale (excludes pending/cancelled).
 const SALE_STATUSES = ['paid', 'fulfilled', 'shipped', 'out_for_delivery']
@@ -27,6 +28,7 @@ async function getProducts() {
 }
 
 export default async function AdminProductsPage() {
+  await requirePage('products.view')
   const products = await getProducts()
 
   return (

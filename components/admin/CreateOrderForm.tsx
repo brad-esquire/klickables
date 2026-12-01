@@ -4,8 +4,9 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Button from '@/components/ui/Button'
 import { Plus, Trash2, Loader2 } from 'lucide-react'
-import { PAYMENT_METHODS, SALES_REPS, CASH_HOLDERS } from '@/types'
-import type { PaymentMethod, Product, ProductVariant, SalesRep, CashHolder } from '@/types'
+import { PAYMENT_METHODS } from '@/types'
+import type { PaymentMethod, Product, ProductVariant } from '@/types'
+import type { PersonOption } from '@/lib/people'
 import { variantLabel } from '@/lib/variants'
 
 type ProductWithVariants = Product & { product_variants: ProductVariant[] }
@@ -29,7 +30,8 @@ function getVariantLabel(v: ProductVariant): string {
 const inputCls = 'w-full border-2 border-gray-200 rounded-xl px-4 py-2.5 focus:outline-none focus:border-purple'
 const labelCls = 'block text-sm font-bold text-navy mb-1'
 
-export default function CreateOrderForm() {
+// Sales reps and cash holders are admin users, passed in by the page.
+export default function CreateOrderForm({ repOptions, cashOptions }: { repOptions: PersonOption[]; cashOptions: PersonOption[] }) {
   const router = useRouter()
 
   const [products, setProducts] = useState<ProductWithVariants[]>([])
@@ -53,8 +55,8 @@ export default function CreateOrderForm() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | ''>('')
 
   const [paymentMethodOther, setPaymentMethodOther] = useState('')
-  const [cashHolder, setCashHolder] = useState<CashHolder | ''>('')
-  const [salesReps, setSalesReps] = useState<SalesRep[]>([])
+  const [cashHolder, setCashHolder] = useState<string>('')
+  const [salesReps, setSalesReps] = useState<string[]>([])
   const [totalInput, setTotalInput] = useState('0')
   const [totalManuallyEdited, setTotalManuallyEdited] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -369,9 +371,9 @@ export default function CreateOrderForm() {
         {(paymentMethod === 'cash' || paymentMethod === 'other') && (
           <div>
             <label className={labelCls}>Cash Holder <span className="font-normal text-navy/40">(who physically has the money)</span></label>
-            <select value={cashHolder} onChange={(e) => setCashHolder(e.target.value as CashHolder | '')} className={inputCls}>
+            <select value={cashHolder} onChange={(e) => setCashHolder(e.target.value)} className={inputCls}>
               <option value="">Select…</option>
-              {CASH_HOLDERS.map((h) => (
+              {cashOptions.map((h) => (
                 <option key={h.value} value={h.value}>{h.label}</option>
               ))}
             </select>
@@ -380,7 +382,7 @@ export default function CreateOrderForm() {
         <div>
           <label className={labelCls}>Sales Rep <span className="font-normal text-navy/40">(select one or more — sales split evenly)</span></label>
           <div className="flex flex-wrap gap-2">
-            {SALES_REPS.map((rep) => {
+            {repOptions.map((rep) => {
               const active = salesReps.includes(rep.value)
               return (
                 <button

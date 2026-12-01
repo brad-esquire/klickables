@@ -1,14 +1,15 @@
 import { NextResponse } from 'next/server'
-import { auth } from '@/lib/auth'
+import { requireApi } from '@/lib/rbac'
 import { createAdminClient } from '@/lib/supabase'
 import { syncOrderTransactions, syncExpenseTransaction } from '@/lib/moneyLedger'
 
 // One-shot resync. Walks every order and every expense with a paid_from_account_id
 // and re-derives the ledger rows for them. Safe to run repeatedly — it preserves
-// any rows where manual_override = true.
+// any rows where manual_override = true. The ledger rows it writes are derived
+// from orders and expenses, so (like every other ledger sync) it isn't audited.
 export async function POST() {
-  const session = await auth()
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const g = await requireApi('money.edit')
+  if (!g.ok) return g.response
 
   const db = createAdminClient()
   const [{ data: orders }, { data: expenses }] = await Promise.all([

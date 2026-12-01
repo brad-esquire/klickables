@@ -92,24 +92,6 @@ export const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
   { value: 'other',  label: 'Other' },
 ]
 
-export type SalesRep = 'kirra' | 'lorelei' | 'isla' | 'ashley' | 'website'
-
-export const SALES_REPS: { value: SalesRep; label: string }[] = [
-  { value: 'kirra',   label: 'Kirra' },
-  { value: 'lorelei', label: 'Lorelei' },
-  { value: 'isla',    label: 'Isla' },
-  { value: 'ashley',  label: 'Ashley' },
-  { value: 'website', label: 'Website' },
-]
-
-export type CashHolder = 'kirra' | 'ashley' | 'lorelei' | 'isla'
-
-export const CASH_HOLDERS: { value: CashHolder; label: string }[] = [
-  { value: 'kirra',   label: 'Kirra' },
-  { value: 'ashley',  label: 'Ashley' },
-  { value: 'lorelei', label: 'Lorelei' },
-  { value: 'isla',    label: 'Isla' },
-]
 
 export interface Order {
   id: string
@@ -127,8 +109,8 @@ export interface Order {
   discount_code: string | null
   payment_method: PaymentMethod | null
   payment_method_other: string | null
-  sales_reps: SalesRep[]
-  cash_holder: CashHolder | null
+  sales_reps: string[] // admin user handles, or 'website'
+  cash_holder: string | null // admin user handle
   created_at: string
   notes: string | null
   fulfilled_at: string | null
@@ -153,9 +135,6 @@ export interface Expense {
 // Commission payments are expenses in this category, created and edited only from
 // the Commissions page — which is why it isn't offered in EXPENSE_CATEGORIES.
 export const COMMISSION_CATEGORY = 'Commission Payment'
-
-// Sales reps who earn commission ('website' sales don't).
-export const COMMISSION_REPS = SALES_REPS.filter((r) => r.value !== 'website')
 
 export const DEFAULT_COMMISSION_RATE = 30 // percent
 

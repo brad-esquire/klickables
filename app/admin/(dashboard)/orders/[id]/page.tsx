@@ -21,7 +21,9 @@ import PostageEntryButton from '@/components/admin/PostageEntryButton'
 import DeleteOrderButton from '@/components/admin/DeleteOrderButton'
 import { trackingUrl } from '@/lib/tracking'
 import type { Order, OrderItem, PaymentEvent } from '@/types'
-import { CUSTOM_CLICKER_COLORS, PAYMENT_METHODS, SALES_REPS, CASH_HOLDERS } from '@/types'
+import { CUSTOM_CLICKER_COLORS, PAYMENT_METHODS } from '@/types'
+import { getPeople, personLabel } from '@/lib/people'
+import { requirePage } from '@/lib/rbac'
 
 const statusVariant: Record<string, 'green' | 'pink' | 'navy' | 'red'> = {
   paid: 'pink',
@@ -40,7 +42,9 @@ const eventLabel: Record<string, { label: string; color: string }> = {
 }
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  await requirePage('orders.view')
   const { id } = await params
+  const people = await getPeople()
   const db = createAdminClient()
   const { data } = await db.from('orders').select('*, order_items(*), payment_events(*)').eq('id', id).single()
   if (!data) notFound()
@@ -128,7 +132,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               </p>
               <p className="text-navy font-semibold">
                 {order.sales_reps && order.sales_reps.length > 0
-                  ? order.sales_reps.map((r) => SALES_REPS.find((sr) => sr.value === r)?.label ?? r).join(', ')
+                  ? order.sales_reps.map((r) => personLabel(people, r)).join(', ')
                   : <span className="text-navy/40 font-normal">— not set —</span>}
               </p>
             </div>
@@ -145,7 +149,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                 <p className="text-xs font-bold text-navy/50 uppercase tracking-wide mb-1">Cash Holder</p>
                 <p className="text-navy font-semibold">
                   {order.cash_holder
-                    ? (CASH_HOLDERS.find((h) => h.value === order.cash_holder)?.label ?? order.cash_holder)
+                    ? personLabel(people, order.cash_holder)
                     : <span className="text-navy/40 font-normal">— not set —</span>}
                 </p>
               </div>

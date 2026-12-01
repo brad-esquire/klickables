@@ -39,7 +39,8 @@ console.log('✓  Schema created')
 db.exec(`
   INSERT INTO settings (key, value) VALUES
     ('shipping_threshold', '50'),
-    ('shipping_cost', '8.00');
+    ('shipping_cost', '8.00'),
+    ('edit_grace_minutes', '60');
 `)
 
 const insertProduct = db.prepare(
